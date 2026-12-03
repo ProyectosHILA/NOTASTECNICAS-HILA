@@ -1,0 +1,6 @@
+{
+  "name": "HILA Notas Técnicas Quirúrgicas",
+  "description": "Sistema de gestión financiera y notas técnicas de procedimientos quirúrgicos (Anexo 2) del Hospital Infantil Los Ángeles, organizado por especialidad médica y capítulo CUP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

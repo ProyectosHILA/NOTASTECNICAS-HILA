@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f7f5ee;
+    color: #0f172a;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums, table td.num, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Futuristic shifting blue gradient for headers, labels, and active accents */
+@keyframes hilaBlueFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.hila-blue-flow {
+  background: linear-gradient(120deg, #0369a1 0%, #0284c7 25%, #2563eb 50%, #0ea5e9 75%, #1d4ed8 100%);
+  background-size: 260% 260%;
+  animation: hilaBlueFlow 7s ease infinite;
+}
+
+.hila-blue-text {
+  background: linear-gradient(115deg, #0369a1 0%, #2563eb 45%, #0ea5e9 80%, #1d4ed8 100%);
+  background-size: 240% 240%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: hilaBlueFlow 6s ease infinite;
+}
+
+/* Translucent drifting surgical forceps & virus watermark motion */
+@keyframes hilaDriftSlow {
+  0% {
+    transform: translate3d(-4%, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(5%, -18px, 0) rotate(6deg);
+  }
+  100% {
+    transform: translate3d(-4%, 0px, 0) rotate(0deg);
+  }
+}
+
+@keyframes hilaDriftReverse {
+  0% {
+    transform: translate3d(4%, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-5%, 16px, 0) rotate(-7deg);
+  }
+  100% {
+    transform: translate3d(4%, 0px, 0) rotate(0deg);
+  }
+}
+
+.watermark-float-a {
+  animation: hilaDriftSlow 22s ease-in-out infinite;
+}
+
+.watermark-float-b {
+  animation: hilaDriftReverse 26s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hila-blue-flow,
+  .hila-blue-text,
+  .watermark-float-a,
+  .watermark-float-b {
+    animation: none;
+  }
+}
+
+/* Subtle light scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #efece3;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #0284c7;
+}
