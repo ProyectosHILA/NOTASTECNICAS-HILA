@@ -1,0 +1,365 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.uid is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'proyectos@hinfantil.org'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role is string && (data.role == 'viewer' || (data.role == 'superadmin' && isAdmin()))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'emailVerified', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'emailVerified', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.emailVerified is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminMember(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'grantedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.grantedBy is string && data.grantedBy == request.auth.uid && data.grantedBy.size() <= 128
+        && data.grantedAt == request.time;
+    }
+
+    function isValidProcedure(data, procId) {
+      return data.keys().hasAll([
+          'id', 'numero', 'esNuevo', 'cup', 'nombre', 'capituloCup', 'capituloCorto',
+          'categoria', 'tiempoCirujano', 'tiempoAnestesiologo', 'talentoHumano',
+          'prequirurgicoLabs', 'valoracion', 'transoperatorioInsumos', 'oxigeno',
+          'estancias', 'postquirurgicoLabs', 'postquirurgicoInsumos', 'otros',
+          'dispositivosTecnologicos', 'inclusionesTecnologicas', 'pctIndirecto',
+          'pctAdminDispositivos', 'pctUtilidad', 'valorKitTrocar', 'valorMateriales',
+          'totalTalentoHumano', 'totalPrequirurgicoLabs', 'totalValoracion',
+          'totalTransoperatorio', 'totalEstancias', 'totalPostquirurgicoLabs',
+          'totalPostquirurgicoInsumos', 'totalOtros', 'totalCostosDirectos',
+          'valorCostoAdmInterno', 'costoTotalInternoHila',
+          'totalDispositivosTecnologicos', 'valorCostoAdmDispositivos',
+          'costoTotalDispositivosTecnologicos', 'costoTotalProyecto', 'valorUtilidad',
+          'valorFinalVentaProyecto', 'valorTotalSinMateriales', 'valorPaqueteHila',
+          'referenciaMercado', 'seccionesTexto', 'alertCount', 'warningCount',
+          'updatedByUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'numero', 'esNuevo', 'cup', 'nombre', 'capituloCup', 'capituloCorto',
+          'categoria', 'tiempoCirujano', 'tiempoAnestesiologo', 'talentoHumano',
+          'prequirurgicoLabs', 'valoracion', 'transoperatorioInsumos', 'oxigeno',
+          'estancias', 'postquirurgicoLabs', 'postquirurgicoInsumos', 'otros',
+          'dispositivosTecnologicos', 'inclusionesTecnologicas', 'pctIndirecto',
+          'pctAdminDispositivos', 'pctUtilidad', 'valorKitTrocar', 'valorMateriales',
+          'totalTalentoHumano', 'totalPrequirurgicoLabs', 'totalValoracion',
+          'totalTransoperatorio', 'totalEstancias', 'totalPostquirurgicoLabs',
+          'totalPostquirurgicoInsumos', 'totalOtros', 'totalCostosDirectos',
+          'valorCostoAdmInterno', 'costoTotalInternoHila',
+          'totalDispositivosTecnologicos', 'valorCostoAdmDispositivos',
+          'costoTotalDispositivosTecnologicos', 'costoTotalProyecto', 'valorUtilidad',
+          'valorFinalVentaProyecto', 'valorTotalSinMateriales', 'valorPaqueteHila',
+          'referenciaMercado', 'variant', 'seccionesTexto', 'alertCount', 'warningCount',
+          'lastUpdatedAt', 'updatedByUid', 'updatedAt'
+        ])
+        && data.id is string && data.id == procId && data.id.size() <= 128
+        && data.numero is int && data.numero >= 1 && data.numero <= 9999
+        && data.esNuevo is bool
+        && data.cup is string && data.cup.size() >= 2 && data.cup.size() <= 32
+        && data.nombre is string && data.nombre.size() >= 2 && data.nombre.size() <= 300
+        && data.capituloCup is string && data.capituloCup.size() >= 2 && data.capituloCup.size() <= 200
+        && data.capituloCorto is string && data.capituloCorto.size() >= 2 && data.capituloCorto.size() <= 120
+        && data.categoria is string && data.categoria.size() >= 2 && data.categoria.size() <= 160
+        && data.tiempoCirujano is number && data.tiempoCirujano >= 0
+        && data.tiempoAnestesiologo is number && data.tiempoAnestesiologo >= 0
+        && data.talentoHumano is list && data.talentoHumano.size() <= 50
+        && (data.talentoHumano.size() == 0 || data.talentoHumano[0] is map)
+        && data.prequirurgicoLabs is list && data.prequirurgicoLabs.size() <= 50
+        && (data.prequirurgicoLabs.size() == 0 || data.prequirurgicoLabs[0] is map)
+        && data.valoracion is list && data.valoracion.size() <= 50
+        && (data.valoracion.size() == 0 || data.valoracion[0] is map)
+        && data.transoperatorioInsumos is list && data.transoperatorioInsumos.size() <= 250
+        && (data.transoperatorioInsumos.size() == 0 || data.transoperatorioInsumos[0] is map)
+        && data.oxigeno is list && data.oxigeno.size() <= 30
+        && (data.oxigeno.size() == 0 || data.oxigeno[0] is map)
+        && data.estancias is list && data.estancias.size() <= 30
+        && (data.estancias.size() == 0 || data.estancias[0] is map)
+        && data.postquirurgicoLabs is list && data.postquirurgicoLabs.size() <= 50
+        && (data.postquirurgicoLabs.size() == 0 || data.postquirurgicoLabs[0] is map)
+        && data.postquirurgicoInsumos is list && data.postquirurgicoInsumos.size() <= 100
+        && (data.postquirurgicoInsumos.size() == 0 || data.postquirurgicoInsumos[0] is map)
+        && data.otros is list && data.otros.size() <= 30
+        && (data.otros.size() == 0 || data.otros[0] is map)
+        && data.dispositivosTecnologicos is list && data.dispositivosTecnologicos.size() <= 50
+        && (data.dispositivosTecnologicos.size() == 0 || data.dispositivosTecnologicos[0] is map)
+        && data.inclusionesTecnologicas is string && data.inclusionesTecnologicas.size() <= 2000
+        && data.pctIndirecto is number && data.pctAdminDispositivos is number && data.pctUtilidad is number
+        && data.valorKitTrocar is number && data.valorMateriales is number
+        && data.totalTalentoHumano is number && data.totalPrequirurgicoLabs is number
+        && data.totalValoracion is number && data.totalTransoperatorio is number
+        && data.totalEstancias is number && data.totalPostquirurgicoLabs is number
+        && data.totalPostquirurgicoInsumos is number && data.totalOtros is number
+        && data.totalCostosDirectos is number && data.valorCostoAdmInterno is number
+        && data.costoTotalInternoHila is number && data.totalDispositivosTecnologicos is number
+        && data.valorCostoAdmDispositivos is number && data.costoTotalDispositivosTecnologicos is number
+        && data.costoTotalProyecto is number && data.valorUtilidad is number
+        && data.valorFinalVentaProyecto is number && data.valorTotalSinMateriales is number
+        && data.valorPaqueteHila is map
+        && data.referenciaMercado is map
+        && (!('variant' in data) || data.variant is map)
+        && data.seccionesTexto is map
+        && data.alertCount is int && data.alertCount >= 0
+        && data.warningCount is int && data.warningCount >= 0
+        && (!('lastUpdatedAt' in data) || (data.lastUpdatedAt is string && data.lastUpdatedAt.size() <= 64))
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMasterTH(data, thId) {
+      return data.keys().hasAll([
+          'id', 'cargo', 'unidad', 'valorUnidad', 'horasAgendadas', 'valorMinuto',
+          'updatedByUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'cargo', 'unidad', 'valorUnidad', 'horasAgendadas', 'valorMinuto',
+          'tipoContrato', 'horasContratadas', 'salarioBasico', 'promedioRecargos',
+          'auxilioTransporte', 'totalDevengado', 'salarioIntegral',
+          'aportesSeguridadSocial', 'aporteSalud', 'aportePension', 'arl',
+          'aportesParafiscales', 'prestacionesSociales', 'cesantias',
+          'interesCesantias', 'primaLegal', 'vacaciones',
+          'updatedByUid', 'updatedAt'
+        ])
+        && data.id is string && data.id == thId && data.id.size() <= 128
+        && data.cargo is string && data.cargo.size() >= 2 && data.cargo.size() <= 200
+        && data.unidad is string && data.unidad.size() >= 1 && data.unidad.size() <= 64
+        && data.valorUnidad is number && data.valorUnidad >= 0
+        && data.horasAgendadas is number && data.horasAgendadas >= 0
+        && data.valorMinuto is number && data.valorMinuto >= 0
+        && (!('tipoContrato' in data) || (data.tipoContrato is string && data.tipoContrato.size() <= 64))
+        && (!('horasContratadas' in data) || data.horasContratadas is number)
+        && (!('salarioBasico' in data) || data.salarioBasico is number)
+        && (!('promedioRecargos' in data) || data.promedioRecargos is number)
+        && (!('auxilioTransporte' in data) || data.auxilioTransporte is number)
+        && (!('totalDevengado' in data) || data.totalDevengado is number)
+        && (!('salarioIntegral' in data) || data.salarioIntegral is number)
+        && (!('aportesSeguridadSocial' in data) || data.aportesSeguridadSocial is number)
+        && (!('aporteSalud' in data) || data.aporteSalud is number)
+        && (!('aportePension' in data) || data.aportePension is number)
+        && (!('arl' in data) || data.arl is number)
+        && (!('aportesParafiscales' in data) || data.aportesParafiscales is number)
+        && (!('prestacionesSociales' in data) || data.prestacionesSociales is number)
+        && (!('cesantias' in data) || data.cesantias is number)
+        && (!('interesCesantias' in data) || data.interesCesantias is number)
+        && (!('primaLegal' in data) || data.primaLegal is number)
+        && (!('vacaciones' in data) || data.vacaciones is number)
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.updatedAt == request.time;
+    }
+
+    function isValidChunkDoc(data, maxItems) {
+      return data.keys().hasAll(['chunkIndex', 'items', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['chunkIndex', 'items', 'updatedByUid', 'updatedAt'])
+        && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 200
+        && data.items is list && data.items.size() <= maxItems
+        && (data.items.size() == 0 || data.items[0] is map)
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMasterMeta(data) {
+      return data.keys().hasAll([
+          'farmaciaChunkCount', 'alertsChunkCount', 'proceduresCount',
+          'updatedByUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'lastSyncTH', 'lastSyncFarmacia', 'farmaciaChunkCount',
+          'alertsChunkCount', 'proceduresCount', 'updatedByUid', 'updatedAt'
+        ])
+        && (!('lastSyncTH' in data) || data.lastSyncTH == null || (data.lastSyncTH is string && data.lastSyncTH.size() <= 64))
+        && (!('lastSyncFarmacia' in data) || data.lastSyncFarmacia == null || (data.lastSyncFarmacia is string && data.lastSyncFarmacia.size() <= 64))
+        && data.farmaciaChunkCount is int && data.farmaciaChunkCount >= 0 && data.farmaciaChunkCount <= 200
+        && data.alertsChunkCount is int && data.alertsChunkCount >= 0 && data.alertsChunkCount <= 200
+        && data.proceduresCount is int && data.proceduresCount >= 0 && data.proceduresCount <= 500
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.updatedAt == request.time;
+    }
+
+    // Health check document for testConnection()
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Users split collection (public metadata vs isolated PII)
+    match /users/{userId}/public/{docId} {
+      allow get: if isValidId(userId) && docId == 'profile' && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isValidId(userId) && docId == 'profile'
+        && (isOwner(userId) || isAdmin())
+        && isValidPublicProfile(incoming(), userId);
+      allow update: if isValidId(userId) && docId == 'profile'
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && (
+          isAdmin()
+          || (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isValidId(userId) && docId == 'info'
+        && (isOwner(userId) || isAdmin())
+        && isValidPrivateInfo(incoming(), userId);
+      allow update: if isValidId(userId) && docId == 'info'
+        && isValidPrivateInfo(incoming(), userId)
+        && incoming().uid == existing().uid
+        && (
+          isAdmin()
+          || (isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'emailVerified', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Super Admin membership list
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isAdmin() && isValidId(userId) && isValidAdminMember(incoming(), userId);
+      allow update: if isAdmin() && isValidId(userId)
+        && isValidAdminMember(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'grantedBy', 'grantedAt']);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Procedures: readable by verified HILA users, writable strictly by Super Admin
+    match /procedures/{procId} {
+      allow get: if isSignedIn() && isValidId(procId);
+      allow list: if isSignedIn() && resource.data.cup is string && resource.data.numero is int;
+      allow create: if isAdmin() && isValidId(procId) && isValidProcedure(incoming(), procId);
+      allow update: if isAdmin() && isValidId(procId)
+        && isValidProcedure(incoming(), procId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'numero', 'esNuevo', 'cup', 'nombre', 'capituloCup', 'capituloCorto',
+          'categoria', 'tiempoCirujano', 'tiempoAnestesiologo', 'talentoHumano',
+          'prequirurgicoLabs', 'valoracion', 'transoperatorioInsumos', 'oxigeno',
+          'estancias', 'postquirurgicoLabs', 'postquirurgicoInsumos', 'otros',
+          'dispositivosTecnologicos', 'inclusionesTecnologicas', 'pctIndirecto',
+          'pctAdminDispositivos', 'pctUtilidad', 'valorKitTrocar', 'valorMateriales',
+          'totalTalentoHumano', 'totalPrequirurgicoLabs', 'totalValoracion',
+          'totalTransoperatorio', 'totalEstancias', 'totalPostquirurgicoLabs',
+          'totalPostquirurgicoInsumos', 'totalOtros', 'totalCostosDirectos',
+          'valorCostoAdmInterno', 'costoTotalInternoHila',
+          'totalDispositivosTecnologicos', 'valorCostoAdmDispositivos',
+          'costoTotalDispositivosTecnologicos', 'costoTotalProyecto', 'valorUtilidad',
+          'valorFinalVentaProyecto', 'valorTotalSinMateriales', 'valorPaqueteHila',
+          'referenciaMercado', 'variant', 'seccionesTexto', 'alertCount', 'warningCount',
+          'lastUpdatedAt', 'updatedByUid', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(procId);
+    }
+
+    // Confidential Master TH- 2026 payroll table (Super Admin ONLY)
+    match /master_th/{thId} {
+      allow get: if isAdmin() && isValidId(thId);
+      allow list: if isAdmin() && resource.data.cargo is string;
+      allow create: if isAdmin() && isValidId(thId) && isValidMasterTH(incoming(), thId);
+      allow update: if isAdmin() && isValidId(thId)
+        && isValidMasterTH(incoming(), thId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'cargo', 'unidad', 'valorUnidad', 'horasAgendadas', 'valorMinuto',
+          'tipoContrato', 'horasContratadas', 'salarioBasico', 'promedioRecargos',
+          'auxilioTransporte', 'totalDevengado', 'salarioIntegral',
+          'aportesSeguridadSocial', 'aporteSalud', 'aportePension', 'arl',
+          'aportesParafiscales', 'prestacionesSociales', 'cesantias',
+          'interesCesantias', 'primaLegal', 'vacaciones', 'updatedByUid', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(thId);
+    }
+
+    // Confidential Master P_FARMACIA catalog chunks (Super Admin ONLY)
+    match /master_farmacia_chunks/{chunkId} {
+      allow get: if isAdmin() && isValidId(chunkId);
+      allow list: if isAdmin() && resource.data.chunkIndex is int;
+      allow create: if isAdmin() && isValidId(chunkId) && isValidChunkDoc(incoming(), 300);
+      allow update: if isAdmin() && isValidId(chunkId)
+        && isValidChunkDoc(incoming(), 300)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['chunkIndex', 'items', 'updatedByUid', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(chunkId);
+    }
+
+    // Confidential Master Cross-Match Alerts chunks (Super Admin ONLY)
+    match /master_alerts_chunks/{chunkId} {
+      allow get: if isAdmin() && isValidId(chunkId);
+      allow list: if isAdmin() && resource.data.chunkIndex is int;
+      allow create: if isAdmin() && isValidId(chunkId) && isValidChunkDoc(incoming(), 250);
+      allow update: if isAdmin() && isValidId(chunkId)
+        && isValidChunkDoc(incoming(), 250)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['chunkIndex', 'items', 'updatedByUid', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(chunkId);
+    }
+
+    // Confidential Master Sync Metadata (Super Admin ONLY)
+    match /master_meta/{metaId} {
+      allow get: if isAdmin() && metaId == 'state';
+      allow list: if isAdmin() && resource.data.proceduresCount is int;
+      allow create: if isAdmin() && metaId == 'state' && isValidMasterMeta(incoming());
+      allow update: if isAdmin() && metaId == 'state'
+        && isValidMasterMeta(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastSyncTH', 'lastSyncFarmacia', 'farmaciaChunkCount',
+          'alertsChunkCount', 'proceduresCount', 'updatedByUid', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && metaId == 'state';
+    }
+  }
+}

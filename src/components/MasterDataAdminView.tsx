@@ -1,7 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   AlertTriangle,
   CheckCircle2,
+  Database,
   Download,
   FileSpreadsheet,
   Pill,
@@ -13,6 +15,11 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import {
+  persistFarmaciaUpdateToFirestore,
+  persistFullStateToFirestore,
+  persistTHUpdateToFirestore,
+} from '../services/firestoreSync';
 import { MasterDataState, ProcedureNotaTecnica, UserSession } from '../types/hila';
 import { formatCOP } from '../utils/calculations';
 import {
@@ -24,12 +31,18 @@ import {
 interface MasterDataAdminViewProps {
   user: UserSession;
   masterData: MasterDataState;
+  firebaseUser: User | null;
+  isCloudAdmin: boolean;
+  onConnectCloud: () => void;
   onDataUpdated: (procedures: ProcedureNotaTecnica[], masterData: MasterDataState) => void;
 }
 
 export const MasterDataAdminView: React.FC<MasterDataAdminViewProps> = ({
   user,
   masterData,
+  firebaseUser,
+  isCloudAdmin,
+  onConnectCloud,
   onDataUpdated,
 }) => {
   const [activeCatalog, setActiveCatalog] = useState<'th' | 'farmacia' | 'alerts'>('th');
@@ -42,6 +55,8 @@ export const MasterDataAdminView: React.FC<MasterDataAdminViewProps> = ({
 
   const thInputRef = useRef<HTMLInputElement>(null);
   const farmInputRef = useRef<HTMLInputElement>(null);
+
+  const farmChunkCount = Math.ceil((masterData.farmacia?.length || 0) / 250);
 
   const handleUploadTH = async (file: File) => {
     setUploading('th');
@@ -58,10 +73,25 @@ export const MasterDataAdminView: React.FC<MasterDataAdminViewProps> = ({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error al procesar TH-');
+
+      let savedToCloud = false;
+      if (firebaseUser && isCloudAdmin) {
+        await persistTHUpdateToFirestore(
+          firebaseUser,
+          data.masterData.talentoHumano,
+          data.procedures,
+          data.masterData.alerts,
+          data.masterData.lastSyncTH,
+          data.masterData.lastSyncFarmacia,
+          farmChunkCount
+        );
+        savedToCloud = true;
+      }
+
       onDataUpdated(data.procedures, data.masterData);
       setFeedback({
         type: 'ok',
-        text: `Archivo TH- procesado (${items.length} cargos). Todos los procedimientos fueron recalculados (${data.alertsCount} alertas de cruce).`,
+        text: `Archivo TH- procesado (${items.length} cargos). Todos los procedimientos fueron recalculados (${data.alertsCount} alertas de cruce)${savedToCloud ? ' y guardados en Firestore.' : '.'}`,
       });
     } catch (err) {
       setFeedback({
@@ -88,10 +118,24 @@ export const MasterDataAdminView: React.FC<MasterDataAdminViewProps> = ({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error al procesar P_FARMACIA');
+
+      let savedToCloud = false;
+      if (firebaseUser && isCloudAdmin) {
+        await persistFarmaciaUpdateToFirestore(
+          firebaseUser,
+          data.masterData.farmacia,
+          data.procedures,
+          data.masterData.alerts,
+          data.masterData.lastSyncTH,
+          data.masterData.lastSyncFarmacia
+        );
+        savedToCloud = true;
+      }
+
       onDataUpdated(data.procedures, data.masterData);
       setFeedback({
         type: 'ok',
-        text: `Archivo P_FARMACIA sincronizado (${items.length} ítems). Se generaron ${data.alertsCount} alertas de verificación de código.`,
+        text: `Archivo P_FARMACIA sincronizado (${items.length} ítems). Se generaron ${data.alertsCount} alertas de verificación de código${savedToCloud ? ' y se guardó en Firestore.' : '.'}`,
       });
     } catch (err) {
       setFeedback({
@@ -117,9 +161,27 @@ export const MasterDataAdminView: React.FC<MasterDataAdminViewProps> = ({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
+
+      let savedToCloud = false;
+      if (firebaseUser && isCloudAdmin) {
+        await persistTHUpdateToFirestore(
+          firebaseUser,
+          data.masterData.talentoHumano,
+          data.procedures,
+          data.masterData.alerts,
+          data.masterData.lastSyncTH,
+          data.masterData.lastSyncFarmacia,
+          farmChunkCount
+        );
+        savedToCloud = true;
+      }
+
       onDataUpdated(data.procedures, data.masterData);
       setEditingKey(null);
-      setFeedback({ type: 'ok', text: 'Tarifa de Talento Humano actualizada y recalculada.' });
+      setFeedback({
+        type: 'ok',
+        text: `Tarifa de Talento Humano actualizada y recalculada${savedToCloud ? ' (guardada en Firestore).' : '.'}`,
+      });
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -142,11 +204,25 @@ export const MasterDataAdminView: React.FC<MasterDataAdminViewProps> = ({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
+
+      let savedToCloud = false;
+      if (firebaseUser && isCloudAdmin) {
+        await persistFarmaciaUpdateToFirestore(
+          firebaseUser,
+          data.masterData.farmacia,
+          data.procedures,
+          data.masterData.alerts,
+          data.masterData.lastSyncTH,
+          data.masterData.lastSyncFarmacia
+        );
+        savedToCloud = true;
+      }
+
       onDataUpdated(data.procedures, data.masterData);
       setEditingKey(null);
       setFeedback({
         type: 'ok',
-        text: `Código ${codigo} actualizado en P_FARMACIA y recalculado en todas las notas.`,
+        text: `Código ${codigo} actualizado en P_FARMACIA y recalculado en todas las notas${savedToCloud ? ' (guardado en Firestore).' : '.'}`,
       });
     } catch (err) {
       setFeedback({
@@ -164,8 +240,18 @@ export const MasterDataAdminView: React.FC<MasterDataAdminViewProps> = ({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
+
+      let savedToCloud = false;
+      if (firebaseUser && isCloudAdmin) {
+        await persistFullStateToFirestore(firebaseUser, data.procedures, data.masterData);
+        savedToCloud = true;
+      }
+
       onDataUpdated(data.procedures, data.masterData);
-      setFeedback({ type: 'ok', text: 'Datos restaurados a la línea base HILA 2026.' });
+      setFeedback({
+        type: 'ok',
+        text: `Datos restaurados a la línea base HILA 2026${savedToCloud ? ' y sincronizados con Firestore.' : '.'}`,
+      });
     } catch {
       setFeedback({ type: 'err', text: 'No se pudo restaurar la línea base.' });
     }
@@ -202,14 +288,30 @@ export const MasterDataAdminView: React.FC<MasterDataAdminViewProps> = ({
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={handleResetBase}
-          className="px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-amber-50 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer w-fit shadow-xs"
-        >
-          <RotateCcw className="w-4 h-4 text-amber-600" />
-          <span>Restaurar Línea Base 2026</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          {(!firebaseUser || !isCloudAdmin) && (
+            <button
+              type="button"
+              onClick={onConnectCloud}
+              className="px-4 py-2.5 rounded-xl bg-emerald-500 text-white hover:bg-emerald-400 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer w-fit shadow-xs"
+            >
+              <Database className="w-4 h-4" />
+              <span>
+                {!firebaseUser
+                  ? 'Conectar Base de Datos (Google)'
+                  : 'Vincular Cuenta Admin (Google)'}
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleResetBase}
+            className="px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-amber-50 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer w-fit shadow-xs"
+          >
+            <RotateCcw className="w-4 h-4 text-amber-600" />
+            <span>Restaurar Línea Base 2026</span>
+          </button>
+        </div>
       </div>
 
       {feedback && (

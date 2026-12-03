@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DashboardView } from './components/DashboardView';
 import { HomeMenuView } from './components/HomeMenuView';
 import { LoginView } from './components/LoginView';
@@ -7,43 +8,64 @@ import { ProcedureDetailView } from './components/ProcedureDetailView';
 import { ProceduresView } from './components/ProceduresView';
 import { ActiveTab, SidebarNav } from './components/SidebarNav';
 import { WatermarkBackground } from './components/WatermarkBackground';
+import { auth, googleProvider } from './firebase';
+import {
+  ensureFirebaseUserDocs,
+  hasFirestoreSeededData,
+  loadMasterDataFromFirestore,
+  loadProceduresFromFirestore,
+  persistFullStateToFirestore,
+  subscribeProceduresFromFirestore,
+} from './services/firestoreSync';
 import { MasterDataState, ProcedureNotaTecnica, UserSession } from './types/hila';
 
-const SESSION_STORAGE_KEY = 'hila_session_v1';
-
-function readStoredSession(): UserSession | null {
-  try {
-    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as UserSession;
-    if (parsed?.token && parsed?.username && parsed?.role) {
-      return parsed;
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return null;
-}
-
 export default function App() {
-  const [session, setSession] = useState<UserSession | null>(() => readStoredSession());
+  const [session, setSession] = useState<UserSession | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [isAuthReady, setIsAuthReady] = useState(false);
+  const [isCloudAdmin, setIsCloudAdmin] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [procedures, setProcedures] = useState<ProcedureNotaTecnica[]>([]);
   const [masterData, setMasterData] = useState<MasterDataState | null>(null);
+  const masterDataRef = useRef<MasterDataState | null>(null);
+  masterDataRef.current = masterData;
   const [selectedProcedureId, setSelectedProcedureId] = useState<string | null>(null);
   const [loadingData, setLoadingData] = useState(false);
 
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      setFirebaseUser(fbUser);
+      setIsAuthReady(true);
+      if (!fbUser) {
+        setIsCloudAdmin(false);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
   const handleLogout = useCallback(() => {
-    try {
-      sessionStorage.removeItem(SESSION_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
     setSession(null);
     setProcedures([]);
     setMasterData(null);
     setSelectedProcedureId(null);
     setActiveTab('home');
+  }, []);
+
+  const handleConnectCloud = useCallback(async () => {
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      console.error('Error conectando cuenta Google con Firebase:', err);
+    }
+  }, []);
+
+  const handleDisconnectCloud = useCallback(async () => {
+    try {
+      await signOut(auth);
+      setIsCloudAdmin(false);
+    } catch (err) {
+      console.error('Error cerrando vínculo Google Firebase:', err);
+    }
   }, []);
 
   const loadWorkspaceData = useCallback(
@@ -56,11 +78,14 @@ export default function App() {
           handleLogout();
           return;
         }
+        let serverProcs: ProcedureNotaTecnica[] = [];
         if (procRes.ok) {
           const data = await procRes.json();
-          setProcedures(data.procedures || []);
+          serverProcs = data.procedures || [];
+          setProcedures(serverProcs);
         }
 
+        let serverMaster: MasterDataState | null = null;
         if (user.role === 'superadmin') {
           const masterRes = await fetch('/api/master-data', { headers });
           if (masterRes.status === 401) {
@@ -68,31 +93,90 @@ export default function App() {
             return;
           }
           if (masterRes.ok) {
-            const mData = await masterRes.json();
-            setMasterData(mData);
+            serverMaster = (await masterRes.json()) as MasterDataState;
+            setMasterData(serverMaster);
           }
         } else {
           setMasterData(null);
+        }
+
+        if (isAuthReady && firebaseUser) {
+          try {
+            const { isCloudAdmin: cloudAdmin } = await ensureFirebaseUserDocs(firebaseUser);
+            setIsCloudAdmin(cloudAdmin);
+
+            if (user.role === 'superadmin' && cloudAdmin) {
+              const alreadySeeded = await hasFirestoreSeededData();
+              if (!alreadySeeded && serverProcs.length > 0 && serverMaster) {
+                await persistFullStateToFirestore(firebaseUser, serverProcs, serverMaster);
+              } else if (alreadySeeded) {
+                const [cloudProcs, cloudMaster] = await Promise.all([
+                  loadProceduresFromFirestore(),
+                  loadMasterDataFromFirestore(),
+                ]);
+                if (cloudProcs.length > 0) {
+                  setProcedures(cloudProcs);
+                }
+                if (cloudMaster) {
+                  setMasterData(cloudMaster);
+                }
+                if (cloudProcs.length > 0 && cloudMaster) {
+                  await fetch('/api/master-data/hydrate', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${user.token}`,
+                    },
+                    body: JSON.stringify({ procedures: cloudProcs, masterData: cloudMaster }),
+                  }).catch(() => {});
+                }
+              }
+            }
+          } catch (cloudErr) {
+            console.error('Error sincronizando con Firestore:', cloudErr);
+          }
         }
       } finally {
         setLoadingData(false);
       }
     },
-    [handleLogout]
+    [firebaseUser, isAuthReady, handleLogout]
   );
 
   useEffect(() => {
-    if (session) {
+    if (session && isAuthReady) {
       loadWorkspaceData(session);
     }
-  }, [session, loadWorkspaceData]);
+  }, [session, isAuthReady, loadWorkspaceData]);
+
+  // Real-time Firestore listener only when authenticated in both HILA & Firebase Auth
+  useEffect(() => {
+    if (!session || !isAuthReady || !firebaseUser) return;
+    const unsubscribe = subscribeProceduresFromFirestore(
+      (cloudProcedures) => {
+        setProcedures(cloudProcedures);
+        if (session.role === 'superadmin' && isCloudAdmin && masterDataRef.current) {
+          void fetch('/api/master-data/hydrate', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${session.token}`,
+            },
+            body: JSON.stringify({
+              procedures: cloudProcedures,
+              masterData: masterDataRef.current,
+            }),
+          }).catch(() => {});
+        }
+      },
+      (err) => {
+        console.error('Firestore listener error:', err);
+      }
+    );
+    return () => unsubscribe();
+  }, [session, isAuthReady, firebaseUser, isCloudAdmin]);
 
   const handleLoginSuccess = (user: UserSession) => {
-    try {
-      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
-    } catch {
-      // Ignore storage errors
-    }
     setSession(user);
     setActiveTab('home');
     setSelectedProcedureId(null);
@@ -119,6 +203,9 @@ export default function App() {
           setSelectedProcedureId(null);
         }}
         onLogout={handleLogout}
+        cloudEmail={firebaseUser?.email || null}
+        onConnectCloud={handleConnectCloud}
+        onDisconnectCloud={handleDisconnectCloud}
       />
 
       <div className="flex-1 min-w-0 flex flex-col relative z-10">
@@ -171,6 +258,9 @@ export default function App() {
             <MasterDataAdminView
               user={session}
               masterData={masterData}
+              firebaseUser={firebaseUser}
+              isCloudAdmin={isCloudAdmin}
+              onConnectCloud={handleConnectCloud}
               onDataUpdated={(updatedProcs, updatedMaster) => {
                 setProcedures(updatedProcs);
                 setMasterData(updatedMaster);

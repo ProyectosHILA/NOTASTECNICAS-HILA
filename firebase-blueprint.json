@@ -1,0 +1,545 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public role and display metadata for an authenticated HILA user, isolated from PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["viewer", "superadmin"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record containing user email and verification status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "emailVerified", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Explicitly authorized Super Administrator entry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "grantedAt"]
+    },
+    "ProcedureNotaTecnica": {
+      "title": "ProcedureNotaTecnica",
+      "description": "Surgical technical note and Anexo 2 cost sheet persisted per CUPS procedure.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "numero": {
+          "type": "integer"
+        },
+        "esNuevo": {
+          "type": "boolean"
+        },
+        "cup": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "nombre": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "capituloCup": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "capituloCorto": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "categoria": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "tiempoCirujano": {
+          "type": "number"
+        },
+        "tiempoAnestesiologo": {
+          "type": "number"
+        },
+        "talentoHumano": {
+          "type": "array"
+        },
+        "prequirurgicoLabs": {
+          "type": "array"
+        },
+        "valoracion": {
+          "type": "array"
+        },
+        "transoperatorioInsumos": {
+          "type": "array"
+        },
+        "oxigeno": {
+          "type": "array"
+        },
+        "estancias": {
+          "type": "array"
+        },
+        "postquirurgicoLabs": {
+          "type": "array"
+        },
+        "postquirurgicoInsumos": {
+          "type": "array"
+        },
+        "otros": {
+          "type": "array"
+        },
+        "dispositivosTecnologicos": {
+          "type": "array"
+        },
+        "inclusionesTecnologicas": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "pctIndirecto": {
+          "type": "number"
+        },
+        "pctAdminDispositivos": {
+          "type": "number"
+        },
+        "pctUtilidad": {
+          "type": "number"
+        },
+        "valorKitTrocar": {
+          "type": "number"
+        },
+        "valorMateriales": {
+          "type": "number"
+        },
+        "totalTalentoHumano": {
+          "type": "number"
+        },
+        "totalPrequirurgicoLabs": {
+          "type": "number"
+        },
+        "totalValoracion": {
+          "type": "number"
+        },
+        "totalTransoperatorio": {
+          "type": "number"
+        },
+        "totalEstancias": {
+          "type": "number"
+        },
+        "totalPostquirurgicoLabs": {
+          "type": "number"
+        },
+        "totalPostquirurgicoInsumos": {
+          "type": "number"
+        },
+        "totalOtros": {
+          "type": "number"
+        },
+        "totalCostosDirectos": {
+          "type": "number"
+        },
+        "valorCostoAdmInterno": {
+          "type": "number"
+        },
+        "costoTotalInternoHila": {
+          "type": "number"
+        },
+        "totalDispositivosTecnologicos": {
+          "type": "number"
+        },
+        "valorCostoAdmDispositivos": {
+          "type": "number"
+        },
+        "costoTotalDispositivosTecnologicos": {
+          "type": "number"
+        },
+        "costoTotalProyecto": {
+          "type": "number"
+        },
+        "valorUtilidad": {
+          "type": "number"
+        },
+        "valorFinalVentaProyecto": {
+          "type": "number"
+        },
+        "valorTotalSinMateriales": {
+          "type": "number"
+        },
+        "valorPaqueteHila": {
+          "type": "object"
+        },
+        "referenciaMercado": {
+          "type": "object"
+        },
+        "variant": {
+          "type": "object"
+        },
+        "seccionesTexto": {
+          "type": "object"
+        },
+        "alertCount": {
+          "type": "integer"
+        },
+        "warningCount": {
+          "type": "integer"
+        },
+        "lastUpdatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "numero",
+        "esNuevo",
+        "cup",
+        "nombre",
+        "capituloCup",
+        "capituloCorto",
+        "categoria",
+        "tiempoCirujano",
+        "tiempoAnestesiologo",
+        "talentoHumano",
+        "prequirurgicoLabs",
+        "valoracion",
+        "transoperatorioInsumos",
+        "oxigeno",
+        "estancias",
+        "postquirurgicoLabs",
+        "postquirurgicoInsumos",
+        "otros",
+        "dispositivosTecnologicos",
+        "inclusionesTecnologicas",
+        "pctIndirecto",
+        "pctAdminDispositivos",
+        "pctUtilidad",
+        "valorKitTrocar",
+        "valorMateriales",
+        "totalTalentoHumano",
+        "totalPrequirurgicoLabs",
+        "totalValoracion",
+        "totalTransoperatorio",
+        "totalEstancias",
+        "totalPostquirurgicoLabs",
+        "totalPostquirurgicoInsumos",
+        "totalOtros",
+        "totalCostosDirectos",
+        "valorCostoAdmInterno",
+        "costoTotalInternoHila",
+        "totalDispositivosTecnologicos",
+        "valorCostoAdmDispositivos",
+        "costoTotalDispositivosTecnologicos",
+        "costoTotalProyecto",
+        "valorUtilidad",
+        "valorFinalVentaProyecto",
+        "valorTotalSinMateriales",
+        "valorPaqueteHila",
+        "referenciaMercado",
+        "seccionesTexto",
+        "alertCount",
+        "warningCount",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "MasterTHItem": {
+      "title": "MasterTHItem",
+      "description": "Super-Admin-only Human Talent 2026 payroll liquidation category.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cargo": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "unidad": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "valorUnidad": {
+          "type": "number"
+        },
+        "horasAgendadas": {
+          "type": "number"
+        },
+        "valorMinuto": {
+          "type": "number"
+        },
+        "tipoContrato": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "horasContratadas": {
+          "type": "number"
+        },
+        "salarioBasico": {
+          "type": "number"
+        },
+        "promedioRecargos": {
+          "type": "number"
+        },
+        "auxilioTransporte": {
+          "type": "number"
+        },
+        "totalDevengado": {
+          "type": "number"
+        },
+        "salarioIntegral": {
+          "type": "number"
+        },
+        "aportesSeguridadSocial": {
+          "type": "number"
+        },
+        "aporteSalud": {
+          "type": "number"
+        },
+        "aportePension": {
+          "type": "number"
+        },
+        "arl": {
+          "type": "number"
+        },
+        "aportesParafiscales": {
+          "type": "number"
+        },
+        "prestacionesSociales": {
+          "type": "number"
+        },
+        "cesantias": {
+          "type": "number"
+        },
+        "interesCesantias": {
+          "type": "number"
+        },
+        "primaLegal": {
+          "type": "number"
+        },
+        "vacaciones": {
+          "type": "number"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "cargo",
+        "unidad",
+        "valorUnidad",
+        "horasAgendadas",
+        "valorMinuto",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "MasterFarmaciaChunk": {
+      "title": "MasterFarmaciaChunk",
+      "description": "Super-Admin-only chunked P_FARMACIA catalog (up to 250 items per document).",
+      "type": "object",
+      "properties": {
+        "chunkIndex": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["chunkIndex", "items", "updatedByUid", "updatedAt"]
+    },
+    "MasterAlertsChunk": {
+      "title": "MasterAlertsChunk",
+      "description": "Super-Admin-only chunked cross-match audit alerts (up to 200 items per document).",
+      "type": "object",
+      "properties": {
+        "chunkIndex": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["chunkIndex", "items", "updatedByUid", "updatedAt"]
+    },
+    "MasterMetaState": {
+      "title": "MasterMetaState",
+      "description": "Super-Admin-only synchronization metadata and chunk counters.",
+      "type": "object",
+      "properties": {
+        "lastSyncTH": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastSyncFarmacia": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "farmaciaChunkCount": {
+          "type": "integer"
+        },
+        "alertsChunkCount": {
+          "type": "integer"
+        },
+        "proceduresCount": {
+          "type": "integer"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "farmaciaChunkCount",
+        "alertsChunkCount",
+        "proceduresCount",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/public/{docId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public role and display metadata for authenticated users."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII record isolated to owner or Super Admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Super Administrator allowlist documents."
+    },
+    "/procedures/{procId}": {
+      "schema": { "$ref": "#/entities/ProcedureNotaTecnica" },
+      "description": "Surgical technical notes and Anexo 2 cost sheets."
+    },
+    "/master_th/{thId}": {
+      "schema": { "$ref": "#/entities/MasterTHItem" },
+      "description": "Master TH- 2026 payroll table (Super Admin only)."
+    },
+    "/master_farmacia_chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MasterFarmaciaChunk" },
+      "description": "Master P_FARMACIA catalog chunks (Super Admin only)."
+    },
+    "/master_alerts_chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MasterAlertsChunk" },
+      "description": "Cross-match alert audit chunks (Super Admin only)."
+    },
+    "/master_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/MasterMetaState" },
+      "description": "Master sync timestamps and chunk counts (Super Admin only)."
+    }
+  }
+}

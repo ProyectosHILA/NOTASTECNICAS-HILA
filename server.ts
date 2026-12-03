@@ -443,6 +443,18 @@ async function startServer() {
     res.json({ procedures: appStore.procedures, masterData: appStore.masterData });
   });
 
+  app.post('/api/master-data/hydrate', requireAuth, requireSuperAdmin, (req: AuthedRequest, res: Response) => {
+    const procedures = req.body?.procedures as ProcedureNotaTecnica[] | undefined;
+    const masterData = req.body?.masterData as MasterDataState | undefined;
+    if (!Array.isArray(procedures) || procedures.length === 0 || !masterData) {
+      res.status(400).json({ error: 'Datos de sincronización inválidos.' });
+      return;
+    }
+    appStore = { procedures, masterData };
+    saveStore(appStore);
+    res.json({ ok: true });
+  });
+
   // Vite or static serving
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

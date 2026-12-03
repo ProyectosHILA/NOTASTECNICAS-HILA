@@ -19,6 +19,9 @@ interface SidebarNavProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   onLogout: () => void;
+  cloudEmail: string | null;
+  onConnectCloud: () => void;
+  onDisconnectCloud: () => void;
 }
 
 export const SidebarNav: React.FC<SidebarNavProps> = ({
@@ -26,6 +29,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   activeTab,
   onSelectTab,
   onLogout,
+  cloudEmail,
+  onConnectCloud,
+  onDisconnectCloud,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -98,7 +104,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         </nav>
       </div>
 
-      {/* Bottom Session & Logout */}
+      {/* Bottom Session, Cloud DB Link & Logout */}
       <div className="p-4 border-t border-slate-200 space-y-3 bg-[#F9F8F3]/80">
         <div className="px-2">
           <p className="text-xs font-semibold text-slate-900 truncate">{user.displayName}</p>
@@ -106,6 +112,32 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             {user.role === 'superadmin' ? 'Perfil Super Administrador' : 'Perfil Visualización'}
           </p>
         </div>
+
+        {cloudEmail ? (
+          <div className="px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+            <p className="text-[11px] font-semibold text-sky-900 truncate">
+              Base de datos Firebase
+            </p>
+            <p className="text-[11px] text-sky-700 truncate">{cloudEmail}</p>
+            <button
+              type="button"
+              onClick={onDisconnectCloud}
+              className="text-[11px] font-semibold text-sky-700 hover:text-sky-950 underline cursor-pointer"
+            >
+              Cambiar cuenta Google
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onConnectCloud}
+            className="w-full py-2.5 px-3 rounded-xl hila-blue-flow hover:brightness-105 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs"
+          >
+            <Database className="w-4 h-4 shrink-0" />
+            <span>Conectar Base de Datos</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onLogout}
