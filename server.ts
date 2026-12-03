@@ -49,15 +49,15 @@ function resolveSessionSecret(): string {
 const SESSION_SECRET = resolveSessionSecret();
 
 // Precomputed salted scrypt hashes (no plaintext credentials in source)
-const ADMIN_USER = 'AdminCr';
+const ADMIN_USER = 'admins';
 const ADMIN_SALT = 'hila_sa_2025_salt';
 const ADMIN_HASH_HEX =
-  '0fffd652bd8a5549495f0f40bddd77c6ad9fa37a4faf7b248b67a72a3488b2796c2d27e4f7043084692efd898ef7935cc432978d656bae188e0cfc6d79141778';
+  '17cc2cf878e4ff7d3e38cfd03c3eaacb2cd31f8bcdb465179a6644a4925e2857e728c6815260e3d1e3390b1fe2c43c842236f0f3aa773b066b63992ac941b193';
 
-const VIEWER_USER = 'seguridad1';
+const VIEWER_USER = 'admin1';
 const VIEWER_SALT = 'hila_vw_2025_salt';
 const VIEWER_HASH_HEX =
-  'd48c7c39c7f7f3c8698c7fb4156a30ef7d5b56b538ab9b60f005cd27c637265244f1bdcb9e77790023431ffd137ce50e520d251b6fe7169e34fe0f9c608bbc90';
+  '8e60330bd9a2a1cc368cc55d67cc44d5ee380992ce72d0db7370ab5277b8a4a43cc645611859311f20595d3b36ad357e79403595bfe100b18978470a1333670a';
 
 function sanitizeUsername(raw: string): string {
   return raw.replace(/[\s\u00A0\u200B-\u200D\uFEFF]+/g, '').trim();
