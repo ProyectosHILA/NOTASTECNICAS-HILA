@@ -1,27 +1,52 @@
 import crypto from 'crypto';
 import dotenv from 'dotenv';
-import express, { NextFunction, Request, Response } from 'express';
+import express from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
-import { buildInitialMasterData, buildInitialProcedures } from './src/data/seedData';
-import {
+import { buildInitialMasterData, buildInitialProcedures } from './src/data/seedData.ts';
+import type {
   MasterDataState,
   MasterFarmaciaItem,
   MasterTHItem,
   ProcedureNotaTecnica,
   UserRole,
-} from './src/types/hila';
+} from './src/types/hila.ts';
 import {
   applyFarmaciaMasterUpdate,
   applyTHMasterUpdate,
   normalizeCode,
-} from './src/utils/calculations';
+} from './src/utils/calculations.ts';
 
 dotenv.config();
 
 const PORT = 3000;
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const STORE_PATH = path.resolve(DATA_DIR, 'hila_store.json');
+const SECRET_PATH = path.resolve(DATA_DIR, '.session_secret');
+
+function resolveSessionSecret(): string {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16) {
+    return process.env.SESSION_SECRET.trim();
+  }
+  try {
+    if (fs.existsSync(SECRET_PATH)) {
+      const existing = fs.readFileSync(SECRET_PATH, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(SECRET_PATH, generated, 'utf8');
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+
+const SESSION_SECRET = resolveSessionSecret();
 
 // Precomputed salted scrypt hashes (no plaintext credentials in source)
 const ADMIN_USER = 'AdminCr';
@@ -34,6 +59,14 @@ const VIEWER_SALT = 'hila_vw_2025_salt';
 const VIEWER_HASH_HEX =
   'd48c7c39c7f7f3c8698c7fb4156a30ef7d5b56b538ab9b60f005cd27c637265244f1bdcb9e77790023431ffd137ce50e520d251b6fe7169e34fe0f9c608bbc90';
 
+function sanitizeUsername(raw: string): string {
+  return raw.replace(/[\s\u00A0\u200B-\u200D\uFEFF]+/g, '').trim();
+}
+
+function sanitizePassword(raw: string): string {
+  return raw.replace(/[\u200B-\u200D\uFEFF\u00A0]/g, '').trim();
+}
+
 function verifyScrypt(input: string, salt: string, expectedHex: string): boolean {
   const derived = crypto.scryptSync(input, salt, 64);
   const expected = Buffer.from(expectedHex, 'hex');
@@ -42,13 +75,13 @@ function verifyScrypt(input: string, salt: string, expectedHex: string): boolean
 }
 
 function verifyAdminCredentials(username: string, password: string): boolean {
-  if (username.trim().toLowerCase() !== ADMIN_USER.toLowerCase()) return false;
-  return verifyScrypt(password, ADMIN_SALT, ADMIN_HASH_HEX);
+  if (sanitizeUsername(username).toLowerCase() !== ADMIN_USER.toLowerCase()) return false;
+  return verifyScrypt(sanitizePassword(password), ADMIN_SALT, ADMIN_HASH_HEX);
 }
 
 function verifyViewerCredentials(username: string, password: string): boolean {
-  if (username.trim().toLowerCase() !== VIEWER_USER.toLowerCase()) return false;
-  return verifyScrypt(password, VIEWER_SALT, VIEWER_HASH_HEX);
+  if (sanitizeUsername(username).toLowerCase() !== VIEWER_USER.toLowerCase()) return false;
+  return verifyScrypt(sanitizePassword(password), VIEWER_SALT, VIEWER_HASH_HEX);
 }
 
 interface TokenPayload {
@@ -87,9 +120,6 @@ interface StoreData {
   procedures: ProcedureNotaTecnica[];
   masterData: MasterDataState;
 }
-
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const STORE_PATH = path.resolve(DATA_DIR, 'hila_store.json');
 
 function loadStore(): StoreData {
   if (STORE_PATH.startsWith(DATA_DIR + path.sep) && fs.existsSync(STORE_PATH)) {

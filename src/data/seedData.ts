@@ -1,4 +1,4 @@
-import {
+import type {
   Anexo2LaborRow,
   Anexo2OxygenRow,
   Anexo2SupplyRow,
@@ -7,10 +7,10 @@ import {
   MasterFarmaciaItem,
   MasterTHItem,
   ProcedureNotaTecnica,
-} from '../types/hila';
-import { normalizeCode, normalizeText, recalculateProcedure } from '../utils/calculations';
-import { COCHLEAR_SUPPLIES_RAW } from './cochlearSupplies';
-import { FARMACIA_2025_RAW } from './farmacia2025';
+} from '../types/hila.ts';
+import { normalizeCode, normalizeText, recalculateProcedure } from '../utils/calculations.ts';
+import { COCHLEAR_SUPPLIES_RAW } from './cochlearSupplies.ts';
+import { FARMACIA_2025_RAW } from './farmacia2025.ts';
 
 const NOW = '2026-02-15T08:00:00.000Z';
 

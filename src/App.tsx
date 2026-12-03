@@ -9,37 +9,77 @@ import { ActiveTab, SidebarNav } from './components/SidebarNav';
 import { WatermarkBackground } from './components/WatermarkBackground';
 import { MasterDataState, ProcedureNotaTecnica, UserSession } from './types/hila';
 
+const SESSION_STORAGE_KEY = 'hila_session_v1';
+
+function readStoredSession(): UserSession | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as UserSession;
+    if (parsed?.token && parsed?.username && parsed?.role) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
 export default function App() {
-  const [session, setSession] = useState<UserSession | null>(null);
+  const [session, setSession] = useState<UserSession | null>(() => readStoredSession());
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [procedures, setProcedures] = useState<ProcedureNotaTecnica[]>([]);
   const [masterData, setMasterData] = useState<MasterDataState | null>(null);
   const [selectedProcedureId, setSelectedProcedureId] = useState<string | null>(null);
   const [loadingData, setLoadingData] = useState(false);
 
-  const loadWorkspaceData = useCallback(async (user: UserSession) => {
-    setLoadingData(true);
+  const handleLogout = useCallback(() => {
     try {
-      const headers = { Authorization: `Bearer ${user.token}` };
-      const procRes = await fetch('/api/procedures', { headers });
-      if (procRes.ok) {
-        const data = await procRes.json();
-        setProcedures(data.procedures || []);
-      }
-
-      if (user.role === 'superadmin') {
-        const masterRes = await fetch('/api/master-data', { headers });
-        if (masterRes.ok) {
-          const mData = await masterRes.json();
-          setMasterData(mData);
-        }
-      } else {
-        setMasterData(null);
-      }
-    } finally {
-      setLoadingData(false);
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
     }
+    setSession(null);
+    setProcedures([]);
+    setMasterData(null);
+    setSelectedProcedureId(null);
+    setActiveTab('home');
   }, []);
+
+  const loadWorkspaceData = useCallback(
+    async (user: UserSession) => {
+      setLoadingData(true);
+      try {
+        const headers = { Authorization: `Bearer ${user.token}` };
+        const procRes = await fetch('/api/procedures', { headers });
+        if (procRes.status === 401) {
+          handleLogout();
+          return;
+        }
+        if (procRes.ok) {
+          const data = await procRes.json();
+          setProcedures(data.procedures || []);
+        }
+
+        if (user.role === 'superadmin') {
+          const masterRes = await fetch('/api/master-data', { headers });
+          if (masterRes.status === 401) {
+            handleLogout();
+            return;
+          }
+          if (masterRes.ok) {
+            const mData = await masterRes.json();
+            setMasterData(mData);
+          }
+        } else {
+          setMasterData(null);
+        }
+      } finally {
+        setLoadingData(false);
+      }
+    },
+    [handleLogout]
+  );
 
   useEffect(() => {
     if (session) {
@@ -48,17 +88,14 @@ export default function App() {
   }, [session, loadWorkspaceData]);
 
   const handleLoginSuccess = (user: UserSession) => {
+    try {
+      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
+    } catch {
+      // Ignore storage errors
+    }
     setSession(user);
     setActiveTab('home');
     setSelectedProcedureId(null);
-  };
-
-  const handleLogout = () => {
-    setSession(null);
-    setProcedures([]);
-    setMasterData(null);
-    setSelectedProcedureId(null);
-    setActiveTab('home');
   };
 
   if (!session) {

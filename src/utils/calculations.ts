@@ -1,10 +1,10 @@
-import {
+import type {
   CrossMatchAlert,
   CrossMatchStatus,
   MasterFarmaciaItem,
   MasterTHItem,
   ProcedureNotaTecnica,
-} from '../types/hila';
+} from '../types/hila.ts';
 
 export function formatCOP(value: number | undefined | null): string {
   const num = Number(value || 0);

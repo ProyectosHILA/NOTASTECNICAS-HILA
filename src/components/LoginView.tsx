@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye, Lock, ShieldCheck, Stethoscope, ArrowRight, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, Lock, ShieldCheck, Stethoscope, ArrowRight, AlertCircle } from 'lucide-react';
 import { UserSession } from '../types/hila';
 import { WatermarkBackground } from './WatermarkBackground';
 
@@ -11,6 +11,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const [mode, setMode] = useState<'viewer' | 'admin'>('viewer');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,16 +20,30 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     setError(null);
     setLoading(true);
     try {
+      const cleanUser = username.replace(/[\s\u00A0\u200B-\u200D\uFEFF]+/g, '').trim();
+      const cleanPass = password.replace(/[\u200B-\u200D\uFEFF\u00A0]/g, '').trim();
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username: username.trim(),
-          password: mode === 'viewer' ? password.trim() : password,
+          username: cleanUser,
+          password: cleanPass,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const rawText = await res.text();
+      let data: {
+        error?: string;
+        token?: string;
+        user?: { username: string; role: 'superadmin' | 'viewer'; displayName: string };
+      } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        setError('El servidor de autenticación devolvió una respuesta inesperada. Intente nuevamente.');
+        setLoading(false);
+        return;
+      }
+      if (!res.ok || !data.user || !data.token) {
         setError(data.error || 'Error al iniciar sesión.');
         setLoading(false);
         return;
@@ -72,7 +87,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
           <div className="mt-10 pt-8 border-t border-white/20 grid grid-cols-2 gap-6">
             <div>
-              <p className="text-3xl font-mono font-bold text-white tabular-nums">45</p>
+              <p className="text-3xl font-mono font-bold text-white tabular-nums">44</p>
               <p className="text-xs text-sky-100 mt-1">Procedimientos CUP catalogados</p>
             </div>
             <div>
@@ -159,15 +174,25 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
               <div className="relative">
                 <input
                   id="hila-pass"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Ingrese su clave"
-                  className="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-500/20 transition-all pr-11"
+                  className="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-500/20 transition-all pr-20"
                 />
-                <Lock className="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2" />
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Ocultar clave' : 'Mostrar clave'}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                  <Lock className="w-4 h-4 text-slate-400 pointer-events-none" />
+                </div>
               </div>
             </div>
 
